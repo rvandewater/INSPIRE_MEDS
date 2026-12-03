@@ -146,9 +146,10 @@ extension columns, both listed under `raw_source_id_columns` in `metadata/datase
 `HOSPITAL_ADMISSION` and `HOSPITAL_DISCHARGE` are per admission and carry `hadm_id` only. The
 `OPERATION_ID` event still holds `op_id` in its `text_value`.
 
-`operation_id` tells apart the attributes of several operations on the same day: those codes are placed
-at the operation date, so before it two operations of one subject on one day with, say, the same
-anesthesia type gave one event; now they give one per operation (about 900 such events in 1.4.2).
+`operation_id` tells apart the attributes of several operations on the same day: up to 1.3.0 those codes
+were all placed at 00:00 of the operation date (see [Operation times](#operation-times)), so before it two
+operations of one subject on one day with, say, the same anesthesia type gave one event; with it they give
+one per operation (about 900 such rows in 1.4.2 up to 1.3.0).
 
 Two places are left without an id on purpose:
 
@@ -161,6 +162,21 @@ Two places are left without an id on purpose:
     events merge rows of more than one operation. With an `operation_id` each would become one event per
     operation, about 334,000 extra rows. Tie a vital to its operation by time instead (between the
     operation's `OR_IN` and `OR_OUT`).
+
+### Operation times
+
+An operation's own codes, `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`,
+`ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…` and `ICD//10PCS//…`, have no time of their own in the
+release. They are placed at the operation's `OR_IN` (`operations.orin_time`), which every operation of
+1.4.2 has and which is the earliest of its recorded times for all but 95 of the 130,960 operations
+(mostly anesthesia started before the patient entered the operating room). `opdate` is a date (00:00 in
+every row; admissions are whole days too, so the offsets count from 00:00 of the first admission date and
+the time of day of `orin_time` is real, although the dates are not; see
+[Pseudo-timestamps](#pseudo-timestamps)). 00:00 of `opdate` is hours before the operation took place: in
+1.4.2, `OR_IN` is a median of 11.4 hours later (quartiles 8.1 to 14.2). The release holds only operations
+that took place, so codes at 00:00 of the date would show the operation, its emergency flag and its
+procedure code to any prediction made earlier that day. Where an operation has no `orin_time`, its codes
+are at 23:59:59 of its date, the latest time the date allows.
 
 ## Source caveats (INSPIRE 1.4.2)
 
@@ -415,6 +431,23 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
 
 ## Breaking changes
 
+### Unreleased
+
+- **An operation's own codes are at its operating-room entry, not at 00:00 of its date.**
+    `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…`
+    and `ICD//10PCS//…` were at 00:00 of `operations.opdate`, hours before the operation took place, so a
+    prediction made earlier that day saw the operation, its emergency flag and its procedure code. They
+    are now at the operation's `OR_IN` time (see [Operation times](#operation-times)). On the full 1.4.2
+    release, 785,628 of the 785,760 rows of these codes (six for each of the 130,960 operations) change
+    time, by a median of 11.4 hours (quartiles 8.1 to 14.2). The codes of 22 operations whose `OR_IN`
+    falls on the day before or after `opdate` move to that neighbouring day. The other 132 rows, of 22
+    operations that enter the operating room at exactly 00:00 of `opdate`, were already at their `OR_IN`.
+    Codes, values and the number of rows are unchanged. The number of events (unique subject–time pairs)
+    falls by 4,437, from 19,783,903 to 19,779,466, because these codes now share their time with `OR_IN`.
+    To migrate, to reproduce the old time of one of these codes, take 00:00 of its operation's `opdate`
+    (join `operation_id` to `operations.op_id`); 00:00 of the day of the event itself gives the same time
+    for all but 22 of the 130,960 operations.
+
 ### 1.3.0 (2026-11-27)
 
 - **`MEDS_BIRTH` moves about half a year later.** Up to 1.2.0 it was the first admission minus (age +
@@ -426,8 +459,8 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
     percentile (median 183.6 days): 182.625 days for the dropped half-year, plus the days from the
     admission to that operation. Codes, values and the number of events are unchanged. To migrate, an age
     computed from `MEDS_BIRTH` is now about 0.5 years smaller and no longer needs a correction; to
-    reproduce the old time, subtract 182.625 days and the days from the first `HOSPITAL_ADMISSION` to that
-    operation's `OPERATION_DATE`.
+    reproduce the old time, subtract 182.625 days and the days from the first `HOSPITAL_ADMISSION` to 00:00
+    of that operation's date (`operations.opdate`, the time of its `OPERATION_DATE` up to 1.3.0).
 - **`MEDS_DEATH` prefers the in-hospital death time.** Up to 1.2.0 it was the earlier of
     `inhosp_death_time` and `allcause_death_time`. `allcause_death_time` is 00:00 of the date the death was
     registered, so where the death was registered on the day it happened, the earlier value was 00:00 of

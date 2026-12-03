@@ -97,7 +97,13 @@ operations:
       anend_t: "$_origin + $anend_time::minutes"
       cpbon_t: "$_origin + $cpbon_time::minutes"
       cpboff_t: "$_origin + $cpboff_time::minutes"
-      opdate_t: "$_origin + $opdate::minutes"
+      # The time of an operation's own codes (OPERATION_DATE, ASA, emergency, department, anesthesia
+      # type, ICD-10-PCS): the patient's entry into the operating room, the earliest of the operation's
+      # recorded times for all but 95 of the 130,960 operations of 1.4.2. Not 00:00 of `opdate`, which is
+      # hours before the operation took place (README, "Operation times"). Every operation of 1.4.2 has
+      # an orin_time; where one has none, 23:59:59 of its date, the latest time the date allows.
+      opdate_end_t: "$_origin + ($opdate * 60 + 86399)::seconds"
+      operation_t: "$orin_t ?? $opdate_end_t"
   op_id: # Number, A random number starts with 4 for the operation.
     code: OPERATION_ID
     time: $opstart_t
@@ -125,7 +131,7 @@ operations:
           (untimed) event (INSPIRE operations.case_id)"
   opdate: # Relative Time, Operation date
     code: OPERATION_DATE
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     # Source: the column comment
@@ -190,7 +196,7 @@ operations:
           f"Race of the patient: {$race ?? 'UNK'} (INSPIRE operations.race)"
   asa: # 1/2/3/4/5, American Society of Anesthesiologists physical status classification
     code: 'f"ASA//{$asa ?? ''UNK''}"'
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     _metadata:
@@ -213,7 +219,7 @@ operations:
           f"ASA physical status {$asa ?? 'UNK'} (INSPIRE operations.asa)"
   emop: # Binary, Emergency of the operation
     code: 'f"EMERGENCY_OPERATION//{$emop ?? ''UNK''}"'
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     _metadata:
@@ -223,7 +229,7 @@ operations:
           emergency operation)"
   department: # String, Surgical department for admission
     code: 'f"ADMISSION_DEPARTMENT//{$department ?? ''UNK''}"'
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     _metadata:
@@ -235,7 +241,7 @@ operations:
           '{$Abbreviations}', expanded by the release's department.csv)"
   antype: # String, Anesthesia Type (General / Neuraxial / Regional / MAC)
     code: 'f"ANESTHESIA_TYPE//{$antype ?? ''UNK''}"'
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     _metadata:
@@ -245,7 +251,7 @@ operations:
           or MAC = monitored anesthesia care)"
   icd10_pcs: # String, ICD-10 Procedure Coding System code
     code: 'f"ICD//10PCS//{$icd10_pcs ?? ''UNK''}"'
-    time: $opdate_t
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     # Source: the column comment; INSPIRE team, 2026-11-22 (in 1.4.2 predicted from the procedure

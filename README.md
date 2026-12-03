@@ -165,18 +165,34 @@ Two places are left without an id on purpose:
 
 ### Operation times
 
-An operation's own codes, `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`,
-`ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…` and `ICD//10PCS//…`, have no time of their own in the
-release. They are placed at the operation's `OR_IN` (`operations.orin_time`), which every operation of
-1.4.2 has and which is the earliest of its recorded times for all but 95 of the 130,960 operations
-(mostly anesthesia started before the patient entered the operating room). `opdate` is a date (00:00 in
-every row; admissions are whole days too, so the offsets count from 00:00 of the first admission date and
-the time of day of `orin_time` is real, although the dates are not; see
-[Pseudo-timestamps](#pseudo-timestamps)). 00:00 of `opdate` is hours before the operation took place: in
-1.4.2, `OR_IN` is a median of 11.4 hours later (quartiles 8.1 to 14.2). The release holds only operations
-that took place, so codes at 00:00 of the date would show the operation, its emergency flag and its
-procedure code to any prediction made earlier that day. Where an operation has no `orin_time`, its codes
-are at 23:59:59 of its date, the latest time the date allows.
+An operation's own codes have no time of their own in the release. `opdate` is a date (00:00 in every row;
+admissions are whole days too, so the offsets count from 00:00 of the first admission date and the time of
+day of `orin_time` is real, although the dates are not; see [Pseudo-timestamps](#pseudo-timestamps)).
+00:00 of `opdate` is hours before the operation took place: in 1.4.2, `OR_IN` is a median of 11.4 hours
+later (quartiles 8.1 to 14.2). The release holds only operations that took place, so codes at 00:00 of the
+date would show the operation, its emergency flag and its procedure code to any prediction made earlier
+that day. The codes are placed instead at:
+
+| Codes                                                                                                 | Time                    | Where that time is missing                                     |
+| ----------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…` | `OR_IN` (`orin_time`)   | `anstart_time`, then `opstart_time`, then 23:59:59 of `opdate` |
+| `ICD//10PCS//…`                                                                                       | `OR_OUT` (`orout_time`) | `opend_time`, then `anend_time`, then 23:59:59 of `opdate`     |
+
+The first five are known before the operation. `OR_IN` is the earliest of the operation's recorded times
+for all but 95 of the 130,960 operations of 1.4.2 (mostly anesthesia started before the patient entered the
+operating room), and every operation of 1.4.2 has one. The procedure code is the procedure performed, which
+can differ from the one planned (an operation converted from laparoscopic to open, say); in 1.4.2 it was
+predicted by a model from the procedure name, and whether that name is the planned or the performed
+procedure is not documented. It is therefore placed at the end of the operation. 23:59:59 is the latest
+time the date allows.
+
+**Ties with a prediction time.** Each of these codes shares its timestamp with an event of the same
+operation: the first five with `OR_IN`, the procedure code with `OR_OUT`. A task that predicts at an
+operation's `OR_IN` sees its ASA class, emergency flag, department and anesthesia type only if its
+observation window includes its end (in [ACES](https://github.com/justin13601/ACES), `end_inclusive: True`
+on the window that ends at the prediction time); with an exclusive end it sees none of them. Likewise, a
+task that predicts at `OR_OUT` sees the procedure code only with an inclusive end. A task that predicts
+before the operating-room entry sees none of them.
 
 ## Source caveats (INSPIRE 1.4.2)
 
@@ -202,6 +218,9 @@ do not change.
     many are dated late cannot be measured. By date, 9.2% of the rows fall within one of the patient's
     admissions (admission day to discharge day), 4.8% within 7 days after a discharge and outside any
     admission, and 24.1% before the first admission; the rest are outpatient-dated.
+    This ETL places each diagnosis at 23:59:59 of its date (up to 1.3.0, at 00:00), the latest time the
+    date allows, so that no prediction made earlier that day sees it. A diagnosis dated on the day of an
+    operation, admission, discharge or death therefore follows those events in the timeline.
 - **Procedures.** In 1.4.2, `operations.icd10_pcs` was predicted from the procedure name by a model; the
     ICD-10-PCS 2022 table was used only to fix laterality. v1.5 re-derives it from the ICD-10-PCS 2022
     code set.
@@ -433,20 +452,24 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
 
 ### Unreleased
 
-- **An operation's own codes are at its operating-room entry, not at 00:00 of its date.**
+- **An operation's own codes are at its operating-room entry or exit, not at 00:00 of its date.**
     `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…`
     and `ICD//10PCS//…` were at 00:00 of `operations.opdate`, hours before the operation took place, so a
-    prediction made earlier that day saw the operation, its emergency flag and its procedure code. They
-    are now at the operation's `OR_IN` time (see [Operation times](#operation-times)). On the full 1.4.2
-    release, 785,628 of the 785,760 rows of these codes (six for each of the 130,960 operations) change
-    time, by a median of 11.4 hours (quartiles 8.1 to 14.2). The codes of 22 operations whose `OR_IN`
-    falls on the day before or after `opdate` move to that neighbouring day. The other 132 rows, of 22
-    operations that enter the operating room at exactly 00:00 of `opdate`, were already at their `OR_IN`.
-    Codes, values and the number of rows are unchanged. The number of events (unique subject–time pairs)
-    falls by 4,437, from 19,783,903 to 19,779,466, because these codes now share their time with `OR_IN`.
-    To migrate, to reproduce the old time of one of these codes, take 00:00 of its operation's `opdate`
-    (join `operation_id` to `operations.op_id`); 00:00 of the day of the event itself gives the same time
-    for all but 22 of the 130,960 operations.
+    prediction made earlier that day saw the operation, its emergency flag and its procedure code. The
+    first five are now at the operation's `OR_IN` time and `ICD//10PCS//…` at its `OR_OUT` time (see
+    [Operation times](#operation-times)). On the full 1.4.2 release, 654,690 of the 654,800 rows of the
+    first five (five for each of the 130,960 operations) change time, by a median of 11.4 hours (quartiles
+    8.1 to 14.2); the other 110, of 22 operations that enter the operating room at exactly 00:00 of
+    `opdate`, were already at their `OR_IN`. The codes of 22 operations whose `OR_IN` falls on the day
+    before or after `opdate` move to that neighbouring day. Codes, values and the number of rows are
+    unchanged. To migrate, to reproduce the old time of one of these codes, take 00:00 of its operation's
+    `opdate` (join `operation_id` to `operations.op_id`); 00:00 of the day of a pre-operative code itself
+    gives the same time for all but 22 of the 130,960 operations.
+- **A diagnosis is at 23:59:59 of its date, not at 00:00.** `diagnosis.chart_time` is a date, so a
+    diagnosis was visible from the start of its day, before it could have been made (see
+    [Source caveats](#source-caveats-inspire-142)). All 2,464,620 diagnosis rows of 1.4.2 move 23:59:59
+    later, within the same day. Codes, values and the number of rows are unchanged. To migrate, take
+    00:00 of the day of the event.
 
 ### 1.3.0 (2026-11-27)
 

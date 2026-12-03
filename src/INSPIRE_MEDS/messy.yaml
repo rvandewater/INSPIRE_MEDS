@@ -97,13 +97,18 @@ operations:
       anend_t: "$_origin + $anend_time::minutes"
       cpbon_t: "$_origin + $cpbon_time::minutes"
       cpboff_t: "$_origin + $cpboff_time::minutes"
-      # The time of an operation's own codes (OPERATION_DATE, ASA, emergency, department, anesthesia
-      # type, ICD-10-PCS): the patient's entry into the operating room, the earliest of the operation's
+      # The time of an operation's pre-operative codes (OPERATION_DATE, ASA, emergency, department,
+      # anesthesia type): the patient's entry into the operating room, the earliest of the operation's
       # recorded times for all but 95 of the 130,960 operations of 1.4.2. Not 00:00 of `opdate`, which is
       # hours before the operation took place (README, "Operation times"). Every operation of 1.4.2 has
-      # an orin_time; where one has none, 23:59:59 of its date, the latest time the date allows.
+      # an orin_time; where one has none, the anesthesia start, then the operation start, then 23:59:59
+      # of its date, the latest time the date allows.
       opdate_end_t: "$_origin + ($opdate * 60 + 86399)::seconds"
-      operation_t: "$orin_t ?? $opdate_end_t"
+      operation_t: "$orin_t ?? $anstart_t ?? $opstart_t ?? $opdate_end_t"
+      # The time of its procedure code (ICD-10-PCS): the procedure performed is known once the
+      # operation is over, so the patient's exit from the operating room; where there is none, the
+      # operation end, then the anesthesia end, then 23:59:59 of its date.
+      procedure_t: "$orout_t ?? $opend_t ?? $anend_t ?? $opdate_end_t"
   op_id: # Number, A random number starts with 4 for the operation.
     code: OPERATION_ID
     time: $opstart_t
@@ -251,7 +256,7 @@ operations:
           or MAC = monitored anesthesia care)"
   icd10_pcs: # String, ICD-10 Procedure Coding System code
     code: 'f"ICD//10PCS//{$icd10_pcs ?? ''UNK''}"'
-    time: $operation_t
+    time: $procedure_t
     hadm_id: $hadm_id
     operation_id: $op_id
     # Source: the column comment; INSPIRE team, 2026-11-22 (in 1.4.2 predicted from the procedure
@@ -449,7 +454,10 @@ diagnosis:
   _table:
     cols:
       _origin: '("2016-01-01"::?"%Y-%m-%d")::datetime'
-      chart_t: "$_origin + $chart_time::minutes"
+      # `chart_time` is a date (00:00 in every row of 1.4.2), not the time the diagnosis was made.
+      # A diagnosis is placed at 23:59:59 of its date, the latest time the date allows, so that no
+      # prediction made earlier that day sees it (README, "Source caveats").
+      chart_end_t: "$_origin + ($chart_time * 60 + 86399)::seconds"
   # INSPIRE team, 2026-11-22: `icd10_cm` holds the codes recorded in the SNUH EMR in the Korean
   # Standard Classification of Diseases (KCD, based on WHO ICD-10 with Korean additions), in the
   # edition in force on the diagnosis date (KCD-6 to 2015, KCD-7 from 2016, KCD-8 from 2021),
@@ -460,7 +468,7 @@ diagnosis:
   # caveats").
   diagnosis:
     code: 'f"DIAGNOSIS//ICD//10CM//{$icd10_cm ?? ''UNK''}"'
-    time: $chart_t
+    time: $chart_end_t
     # No `_metadata`: suMEDS adds the ICD-10-CM category title and parents (sumeds_rules.yaml). A
     # description here would replace those titles (suMEDS fills only missing descriptions).
 

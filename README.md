@@ -461,15 +461,24 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
     first five (five for each of the 130,960 operations) change time, by a median of 11.4 hours (quartiles
     8.1 to 14.2); the other 110, of 22 operations that enter the operating room at exactly 00:00 of
     `opdate`, were already at their `OR_IN`. The codes of 22 operations whose `OR_IN` falls on the day
-    before or after `opdate` move to that neighbouring day. Codes, values and the number of rows are
-    unchanged. To migrate, to reproduce the old time of one of these codes, take 00:00 of its operation's
-    `opdate` (join `operation_id` to `operations.op_id`); 00:00 of the day of a pre-operative code itself
-    gives the same time for all but 22 of the 130,960 operations.
+    before or after `opdate` move to that neighbouring day. All 130,960 rows of `ICD//10PCS//…` change
+    time, by a median of 14.1 hours (quartiles 11.4 to 16.8), 2.2 hours after the operation's `OR_IN`
+    (quartiles 1.4 to 3.5); every operation of 1.4.2 has an `orout_time`, so none uses a fallback. The
+    procedure codes of 2,313 operations, whose `OR_OUT` falls after the end of `opdate`, move to a later
+    day. Codes, values and the number of rows are unchanged. The number of events (unique subject–time
+    pairs) falls by 4,437, because these codes now share their time with `OR_IN` and `OR_OUT`. To
+    migrate, to reproduce the old time of one of these codes, take 00:00 of its operation's `opdate`
+    (join `operation_id` to `operations.op_id`); 00:00 of the day of a pre-operative code itself gives the
+    same time for all but 22 of the 130,960 operations.
 - **A diagnosis is at 23:59:59 of its date, not at 00:00.** `diagnosis.chart_time` is a date, so a
     diagnosis was visible from the start of its day, before it could have been made (see
-    [Source caveats](#source-caveats-inspire-142)). All 2,464,620 diagnosis rows of 1.4.2 move 23:59:59
-    later, within the same day. Codes, values and the number of rows are unchanged. To migrate, take
-    00:00 of the day of the event.
+    [Source caveats](#source-caveats-inspire-142)). All 2,382,670 diagnosis rows move 23:59:59 later,
+    within the same day (1.4.2's `diagnosis` table has 2,464,620 rows; 81,950 of them repeat another row
+    exactly and give no row of their own). 736 diagnosis rows, of 400 patients, are dated on the day of
+    the patient's `MEDS_DEATH` and now follow it; 1,476, of 610 patients, are dated after that day and
+    already did. Codes, values and the number of rows are unchanged. The number of events rises by
+    174,218, because a diagnosis no longer shares 00:00 with the other events of its day; with the change
+    above, from 19,783,903 to 19,953,684. To migrate, take 00:00 of the day of the event.
 
 ### 1.3.0 (2026-11-27)
 

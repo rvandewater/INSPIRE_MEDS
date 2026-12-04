@@ -1,18 +1,25 @@
 {
   "code_metadata": {
+    "dataset_parents": {
+      "n_codes_with_dataset_parents": 159,
+      "n_distinct_parents": 136,
+      "n_parent_links": 159,
+      "n_parents_absent_from_data": 125,
+      "present": true
+    },
     "description_length": {
-      "mean": 116.961,
+      "mean": 169.3,
       "n": 4569,
       "quantiles": {
         "p1": 9.68,
         "p25": 57.0,
         "p5": 18.0,
-        "p50": 157.0,
-        "p75": 157.0,
-        "p95": 157.0,
-        "p99": 157.0
+        "p50": 223.0,
+        "p75": 223.0,
+        "p95": 230.0,
+        "p99": 230.0
       },
-      "std": 53.5903
+      "std": 86.5
     },
     "n_codes": 4640,
     "n_data_codes_missing_from_metadata": 0,
@@ -44,73 +51,26 @@
           "n_measurements": 128024,
           "n_subjects": 98425,
           "recognized": true
-        },
-        "LAB": {
-          "keys_digest": "sha256:83ae2ab8d215b3bc2a8a085d37119303c10fc8c47565541543920d15ee1a07d9",
-          "n_child_codes": 37,
-          "n_distinct_keys": 37,
-          "n_measurements": 19052493,
-          "n_subjects": 99499,
-          "numeric": {
-            "mean": 53.7004,
-            "n_finite": 19052493,
-            "std": 79.1298
-          },
-          "recognized": false
-        },
-        "MEDICATION": {
-          "keys_digest": "sha256:8a0bd9f7555b0e2a68e57ef188b12e5dc24792b3929a22adea3e2669b3565c15",
-          "n_child_codes": 34,
-          "n_distinct_keys": 11,
-          "n_measurements": 547410,
-          "n_subjects": 45977,
-          "recognized": false
-        },
-        "VITAL": {
-          "keys_digest": "sha256:67a6920183a75458e1abdc2dfe6880437705fa363009269b6587f27424190fa2",
-          "n_child_codes": 72,
-          "n_distinct_keys": 72,
-          "n_measurements": 62604327,
-          "n_subjects": 99872,
-          "numeric": {
-            "mean": 64.735,
-            "n_finite": 62604327,
-            "std": 100.377
-          },
-          "recognized": false
-        },
-        "WARD_VITAL": {
-          "keys_digest": "sha256:c040b28f51d7b3f2a3fa692894f03d78fe2f1ee7d6b4be2c251398f0852dd816",
-          "n_child_codes": 16,
-          "n_distinct_keys": 16,
-          "n_measurements": 42159820,
-          "n_subjects": 98830,
-          "numeric": {
-            "mean": 68.5725,
-            "n_finite": 42159820,
-            "std": 38.9201
-          },
-          "recognized": false
         }
       },
       "coverage": {
-        "frac_measurements_mapped": 0.972484,
-        "frac_observed_codes_with_parents": 0.831672,
-        "n_measurements_mapped": 136842640,
-        "n_measurements_unmapped": 3871966,
+        "frac_measurements_mapped": 0.0925703,
+        "frac_observed_codes_with_parents": 0.803987,
+        "n_measurements_mapped": 13026000,
+        "n_measurements_unmapped": 127688606,
         "n_observed_codes": 4515,
-        "n_observed_codes_with_parents": 3755,
-        "n_observed_codes_without_parents": 760
+        "n_observed_codes_with_parents": 3630,
+        "n_observed_codes_without_parents": 885
       },
-      "n_codes_in_multiple_vocabularies": 34,
-      "n_codes_with_parents": 3755,
-      "n_distinct_parents": 5216,
-      "n_parent_links": 10429,
+      "n_codes_in_multiple_vocabularies": 0,
+      "n_codes_with_parents": 3630,
+      "n_distinct_parents": 5080,
+      "n_parent_links": 10270,
       "n_parents_without_vocabulary": 0,
-      "n_vocabularies": 7,
+      "n_vocabularies": 3,
       "n_vocabularies_recognized": 3,
       "parents_per_code": {
-        "mean": 2.24763,
+        "mean": 2.213,
         "n": 4640,
         "quantiles": {
           "p1": 0.0,
@@ -121,11 +81,11 @@
           "p95": 5.0,
           "p99": 5.0
         },
-        "std": 2.08963
+        "std": 2.114
       },
       "present": true,
       "vocabularies_per_code": {
-        "mean": 0.816595,
+        "mean": 0.7823,
         "n": 4640,
         "quantiles": {
           "p1": 0.0,
@@ -136,7 +96,7 @@
           "p95": 1.0,
           "p99": 1.0
         },
-        "std": 0.405535
+        "std": 0.4127
       }
     },
     "present": true,
@@ -184,7 +144,7 @@
     "n_unique_codes": 4515,
     "occurrence": {
       "n_measurements": {
-        "mean": 31166.0,
+        "mean": 31200.0,
         "n": 4515,
         "quantiles": {
           "p1": 1.0,
@@ -195,10 +155,10 @@
           "p95": 28884.3,
           "p99": 642670.0
         },
-        "std": 309052.0
+        "std": 309100.0
       },
       "n_subjects": {
-        "mean": 2148.68,
+        "mean": 2150.0,
         "n": 4515,
         "quantiles": {
           "p1": 1.0,
@@ -209,7 +169,7 @@
           "p95": 4503.2,
           "p99": 93039.2
         },
-        "std": 11714.2
+        "std": 11710.0
       }
     }
   },
@@ -262,9 +222,9 @@
     }
   },
   "dataset": {
-    "created_at": "2026-11-21T00:40:25.420594+00:00",
+    "created_at": "2026-11-30T16:36:06.441988+00:00",
     "dataset_name": "INSPIRE",
-    "dataset_version": "1.4.2:1.2.0",
+    "dataset_version": "1.4.2:1.3.0",
     "description_uri": "https://physionet.org/content/inspire/1.4.2/",
     "etl_name": "MEDS_transforms",
     "etl_version": "0.7.3",
@@ -292,7 +252,7 @@
         ]
       },
       "enriched": true,
-      "enriched_at": "2026-11-21T00:40:54Z",
+      "enriched_at": "2026-11-30T16:36:36Z",
       "ontology_source": "rvandewater/sumeds-ontologies@v0.2.0",
       "options": {
         "child_codes": false,
@@ -310,18 +270,18 @@
   },
   "dataset_digest": {
     "by_file": null,
-    "code_metadata": "sha256:6ad1fd87289950b2ebd272c5f50f7b79f387a0e9589241a651b5eceb3c18637c",
-    "combined": "sha256:7cf1550c6ef0ebdab55aa4fc28cf5d75f0f576e43eb05eb42915464e2621ef43",
+    "code_metadata": "sha256:ce1750cfc1b523a0d79f215872cfe019807bd3aa3d51e459adfa1dd1cf92780d",
+    "combined": "sha256:d7b3a150fbf34f6c2a58d222ce105bc180f6009ceb1835a08273f92566158499",
     "data": {
-      "digest": "sha256:c25aa3a8f34bf1b7adb30567fc2358dfcadf3f0c29b947ebc7e5f136282d6116",
+      "digest": "sha256:7ee45ee8a84214796c23c83f4262fdf1683b8ce95435af33efcfe0dda1b7ae32",
       "n_files": 100
     },
-    "dataset_metadata": "sha256:7f78a895e752fe2fe9f9ec01a8607ef96808c08a2bf6cac34daa1ca88da2ed37",
+    "dataset_metadata": "sha256:bade8b38e46ee492941f42c1e0100bdd8ca374ede1d8629d1153c1aec0f8acb4",
     "method": "files",
     "n_files": 103,
-    "subject_splits": "sha256:f387fc5ba995a9a8b13d2521699dddc0449e80009ee5cd20337915ab66860b92"
+    "subject_splits": "sha256:5aa88c5cab9be7e5c936a6c4ec0834010ecc2f7010b0de1ba8439f14ddbfefab"
   },
-  "extracted_at": "2026-11-21T00:41:06.525603",
+  "extracted_at": "2026-12-04T17:10:17.299368",
   "layout": {
     "code_metadata_columns": {
       "code": "String",
@@ -372,10 +332,38 @@
     "shard_names": null,
     "shard_names_digest": "sha256:aeec345f2acc9082dc765efc97b61e370126623581e51e78a2a09f5778a2f8ba"
   },
-  "meds_summary_stats_version": "0.0.4",
+  "meds_summary_stats_version": "0.1.0",
   "per_subject": {
+    "age_years": {
+      "mean": 54.924,
+      "n": 99886,
+      "quantiles": {
+        "p1": 19.9924,
+        "p25": 44.9617,
+        "p5": 25.0561,
+        "p50": 55.2292,
+        "p75": 66.0616,
+        "p95": 79.9493,
+        "p99": 85.0246
+      },
+      "std": 16.079
+    },
+    "follow_up_days": {
+      "mean": 342.03,
+      "n": 99900,
+      "quantiles": {
+        "p1": 10.9965,
+        "p25": 130.0,
+        "p5": 34.0,
+        "p50": 196.524,
+        "p75": 298.0,
+        "p95": 1434.57,
+        "p99": 2804.0
+      },
+      "std": 506.86
+    },
     "measurements_per_day": {
-      "mean": 9.10874,
+      "mean": 9.109,
       "n": 99900,
       "quantiles": {
         "p1": 0.37119,
@@ -386,10 +374,10 @@
         "p95": 27.0,
         "p99": 88.7785
       },
-      "std": 25.5056
+      "std": 25.506
     },
     "n_events": {
-      "mean": 198.037,
+      "mean": 198.04,
       "n": 99900,
       "quantiles": {
         "p1": 29.0,
@@ -400,10 +388,10 @@
         "p95": 578.0,
         "p99": 1486.0
       },
-      "std": 599.468
+      "std": 599.47
     },
     "n_measurements": {
-      "mean": 1408.55,
+      "mean": 1408.6,
       "n": 99900,
       "quantiles": {
         "p1": 142.0,
@@ -414,10 +402,10 @@
         "p95": 4132.05,
         "p99": 9823.05
       },
-      "std": 4325.87
+      "std": 4325.9
     },
     "n_unique_codes": {
-      "mean": 97.1101,
+      "mean": 97.11,
       "n": 99900,
       "quantiles": {
         "p1": 49.0,
@@ -431,18 +419,18 @@
       "std": 25.815
     },
     "span_days": {
-      "mean": 20541.9,
+      "mean": 20357.4,
       "n": 99900,
       "quantiles": {
-        "p1": 7517.62,
-        "p25": 16656.9,
-        "p5": 9423.31,
-        "p50": 20701.0,
-        "p75": 25586.3,
-        "p95": 29551.6,
-        "p99": 31841.6
+        "p1": 7334.0,
+        "p25": 16473.2,
+        "p5": 9239.25,
+        "p50": 20513.8,
+        "p75": 25401.5,
+        "p95": 29368.0,
+        "p99": 31652.0
       },
-      "std": 6034.21
+      "std": 6033.9
     }
   },
   "splits": {
@@ -465,66 +453,110 @@
     "n_subjects_in_splits_without_data": 0,
     "present": true
   },
-  "stats_schema_version": 2,
+  "stats_schema_version": 3,
   "time": {
     "by_year": {
       "1925": {
-        "n_measurements": 192,
-        "n_subjects": 192
+        "n_measurements": 55,
+        "n_subjects": 55
+      },
+      "1926": {
+        "n_measurements": 137,
+        "n_subjects": 137
       },
       "1930": {
-        "n_measurements": 1301,
-        "n_subjects": 1301
+        "n_measurements": 313,
+        "n_subjects": 313
       },
-      "1935": {
+      "1931": {
+        "n_measurements": 988,
+        "n_subjects": 988
+      },
+      "1936": {
         "n_measurements": 3982,
         "n_subjects": 3982
       },
       "1940": {
-        "n_measurements": 7991,
-        "n_subjects": 7991
+        "n_measurements": 1395,
+        "n_subjects": 1395
+      },
+      "1941": {
+        "n_measurements": 6595,
+        "n_subjects": 6595
       },
       "1945": {
-        "n_measurements": 10391,
-        "n_subjects": 10391
+        "n_measurements": 1503,
+        "n_subjects": 1503
+      },
+      "1946": {
+        "n_measurements": 8887,
+        "n_subjects": 8887
       },
       "1950": {
-        "n_measurements": 11641,
-        "n_subjects": 11641
+        "n_measurements": 1316,
+        "n_subjects": 1316
       },
-      "1955": {
-        "n_measurements": 12136,
-        "n_subjects": 12136
+      "1951": {
+        "n_measurements": 10324,
+        "n_subjects": 10324
+      },
+      "1956": {
+        "n_measurements": 12135,
+        "n_subjects": 12135
       },
       "1960": {
-        "n_measurements": 11195,
-        "n_subjects": 11195
+        "n_measurements": 830,
+        "n_subjects": 830
+      },
+      "1961": {
+        "n_measurements": 10365,
+        "n_subjects": 10365
       },
       "1965": {
-        "n_measurements": 9491,
-        "n_subjects": 9491
+        "n_measurements": 625,
+        "n_subjects": 625
+      },
+      "1966": {
+        "n_measurements": 8866,
+        "n_subjects": 8866
       },
       "1970": {
-        "n_measurements": 7748,
-        "n_subjects": 7748
+        "n_measurements": 517,
+        "n_subjects": 517
       },
-      "1975": {
+      "1971": {
+        "n_measurements": 7231,
+        "n_subjects": 7231
+      },
+      "1976": {
         "n_measurements": 6714,
         "n_subjects": 6714
       },
       "1980": {
-        "n_measurements": 5850,
-        "n_subjects": 5850
+        "n_measurements": 751,
+        "n_subjects": 751
+      },
+      "1981": {
+        "n_measurements": 5099,
+        "n_subjects": 5099
       },
       "1985": {
-        "n_measurements": 4611,
-        "n_subjects": 4611
+        "n_measurements": 603,
+        "n_subjects": 603
+      },
+      "1986": {
+        "n_measurements": 4008,
+        "n_subjects": 4008
       },
       "1990": {
-        "n_measurements": 3382,
-        "n_subjects": 3382
+        "n_measurements": 421,
+        "n_subjects": 421
       },
-      "1995": {
+      "1991": {
+        "n_measurements": 2961,
+        "n_subjects": 2961
+      },
+      "1996": {
         "n_measurements": 3261,
         "n_subjects": 3261
       },
@@ -581,11 +613,11 @@
         "n_subjects": 181
       },
       "<suppressed>": {
-        "n_measurements": 15,
-        "n_years": 2
+        "n_measurements": 19,
+        "n_years": 6
       }
     },
     "n_measurements_with_time": 140383874,
-    "n_years_observed": 30
+    "n_years_observed": 45
   }
 }

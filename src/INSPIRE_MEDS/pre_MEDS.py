@@ -1,4 +1,4 @@
-"""The ``inspire_subject_table`` pre-stage: the one-row-per-subject side table the MESSY config joins.
+"""The ``inspire_subject_table`` pre-stage: the subject side table, and diagnoses tied to admissions.
 
 `MEDS_BIRTH` and `MEDS_DEATH` are properties of a *subject*, but INSPIRE records the facts
 they derive from on `operations`, which is one row per operation:
@@ -14,15 +14,23 @@ MESSY cannot reduce a table over its own rows -- self-joins are rejected, and df
 row-wise with no aggregates -- so the reduction happens here instead, and the event config joins
 the result back per subject.
 
+Diagnoses carry a date and no admission id. The INSPIRE team recommends not using the diagnoses of
+an admission as features during that admission (INSPIRE team, personal communication, 2026-11-22):
+a diagnosis entered at or after discharge can carry a date inside the stay. Which admission a
+diagnosis date falls in needs a range match against the admissions of `operations`, which MESSY
+cannot express either, so the stage also writes a copy of `diagnosis` with the discharge time of
+that admission (`admission_discharge_time`), and the spec places such a diagnosis at the discharge.
+
 It runs as a MEDS-Extract pre-stage (MEDS-Extract 0.8.1 or later), which the spec declares::
 
     etl:
       pre_stages:
         - inspire_subject_table
 
-``meds-extract-run`` runs it before ``convert_to_parquet``. It reads ``operations`` from the run's
-``input_dir`` and writes ``subjects.parquet`` into its own output directory, which
-``convert_to_parquet`` searches before ``input_dir``. The raw release is never modified.
+``meds-extract-run`` runs it before ``convert_to_parquet``. It reads ``operations`` and ``diagnosis``
+from the run's ``input_dir`` and writes ``subjects.parquet`` and ``diagnosis.parquet`` into its own
+output directory, which ``convert_to_parquet`` searches before ``input_dir``, so the staged
+``diagnosis`` replaces the raw one as a whole. The raw release is never modified.
 """
 
 from __future__ import annotations
@@ -43,6 +51,15 @@ SIDE_TABLE_NAME = "subjects"
 
 #: The raw table every derived column comes from.
 SOURCE_TABLE = "operations"
+
+#: The raw diagnosis table, staged again with `ADMISSION_DISCHARGE` added.
+DIAGNOSIS_TABLE = "diagnosis"
+
+#: The column the staged diagnosis table adds (minutes, like every INSPIRE offset).
+ADMISSION_DISCHARGE = "admission_discharge_time"
+
+#: Minutes in a day; INSPIRE dates are offsets at 00:00.
+MINUTES_PER_DAY = 24 * 60
 
 #: Minutes in a Julian year (365.25 days), the year the spec uses to turn ages into days.
 MINUTES_PER_YEAR = 365.25 * 24 * 60
@@ -132,6 +149,108 @@ def build_subject_table(operations: pl.LazyFrame) -> pl.LazyFrame:
     )
 
 
+def build_diagnosis_table(
+    diagnosis: pl.LazyFrame, operations: pl.LazyFrame
+) -> pl.LazyFrame:
+    """Add to every diagnosis the discharge time of the admission its date falls in.
+
+    Args:
+        diagnosis: The raw `diagnosis` table (`subject_id`, `chart_time`, ...), one row per row of
+            the release; an `admission_discharge_time` column already there is replaced.
+        operations: The raw `operations` table; every row carries its admission's `hadm_id`,
+            `admission_time` (00:00 of the admission date) and `discharge_time`.
+
+    Returns:
+        `diagnosis` with its rows and columns unchanged, in the same order, plus
+        `admission_discharge_time`: the `discharge_time` of the patient's admission whose days, from
+        the admission date to the discharge date, include the diagnosis date; the latest such
+        discharge where the date falls in two admissions (a discharge and a readmission on one day);
+        null where it falls in none.
+
+    Examples:
+        >>> ops = pl.LazyFrame({
+        ...     "subject_id": [1, 1, 1, 2],
+        ...     "hadm_id": [10, 10, 11, 20],
+        ...     "admission_time": [0, 0, 4 * 1440, 0],
+        ...     "discharge_time": [4 * 1440 + 600, 4 * 1440 + 600, 9 * 1440 + 30, 1440 + 60],
+        ... })
+        >>> dx = pl.LazyFrame({
+        ...     "subject_id": [1, 1, 1, 1, 2, 3],
+        ...     "chart_time": [-1440, 2 * 1440, 4 * 1440, 12 * 1440, 1440, 0],
+        ...     "icd10_cm": ["I10", "E11", "J18", "K35", "N39", "R50"],
+        ... })
+        >>> build_diagnosis_table(dx, ops).collect()["admission_discharge_time"].to_list()
+        [None, 6360.0, 12990.0, None, 1500.0, None]
+
+        Day -1 is before subject 1's first admission. Day 2 falls in admission 10 (days 0 to 4).
+        Day 4 is admission 10's discharge day and admission 11's admission day: the later discharge
+        wins. Day 12 is after both. Subject 2's day 1 is its discharge day; subject 3 has no
+        operations.
+    """
+    day = lambda column: (pl.col(column) // MINUTES_PER_DAY) * MINUTES_PER_DAY  # noqa: E731
+    admissions = (
+        operations.group_by("subject_id", "hadm_id")
+        .agg(
+            pl.col("admission_time").min().cast(pl.Float64),
+            pl.col("discharge_time").max().cast(pl.Float64),
+        )
+        .filter(pl.col("discharge_time").is_not_null())
+        .with_columns(first_day=day("admission_time"), last_day=day("discharge_time"))
+    )
+    rows = diagnosis.drop(ADMISSION_DISCHARGE, strict=False).with_row_index("_row")
+    discharge = (
+        rows.select("_row", "subject_id", chart_day=day("chart_time"))
+        .join(admissions, on="subject_id")
+        .filter(pl.col("chart_day").is_between(pl.col("first_day"), pl.col("last_day")))
+        .group_by("_row")
+        .agg(pl.col("discharge_time").max().alias(ADMISSION_DISCHARGE))
+    )
+    return (
+        rows.join(discharge, on="_row", how="left", maintain_order="left")
+        .sort("_row")
+        .drop("_row")
+    )
+
+
+def _source(raw_input_dir: Path, table: str) -> Path:
+    sources = sorted(Path(raw_input_dir).glob(f"{table}.*"))
+    if not sources:
+        raise FileNotFoundError(
+            f"No {table} table under {raw_input_dir}. Expected the INSPIRE release: "
+            "download it, or point input_dir at an existing copy."
+        )
+    return sources[0]
+
+
+def _write(table: pl.DataFrame, out: Path) -> Path:
+    tmp = out.with_name(f".{out.name}.tmp")
+    table.write_parquet(tmp)
+    os.replace(tmp, out)
+    return out
+
+
+def write_diagnosis_table(raw_input_dir: Path, output_dir: Path) -> Path:
+    """Write the diagnosis table of the release in `raw_input_dir`, with `ADMISSION_DISCHARGE`, to
+    `output_dir` (`diagnosis.parquet`, replaced atomically). `icd10_cm` stays text."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    operations = pl.scan_csv(
+        _source(raw_input_dir, SOURCE_TABLE), infer_schema_length=None
+    )
+    diagnosis = pl.scan_csv(
+        _source(raw_input_dir, DIAGNOSIS_TABLE),
+        infer_schema_length=None,
+        schema_overrides={"icd10_cm": pl.Utf8},
+    )
+    table = build_diagnosis_table(diagnosis, operations).collect()
+    out = _write(table, output_dir / f"{DIAGNOSIS_TABLE}.parquet")
+    n = table[ADMISSION_DISCHARGE].is_not_null().sum()
+    logger.info(
+        f"Wrote {table.height:,} diagnosis rows ({n:,} dated inside an admission) to {out}"
+    )
+    return out
+
+
 def write_subject_table(raw_input_dir: Path, output_dir: Path) -> Path:
     """Write the subject side table of the release in `raw_input_dir` to `output_dir`.
 
@@ -145,28 +264,20 @@ def write_subject_table(raw_input_dir: Path, output_dir: Path) -> Path:
     Raises:
         FileNotFoundError: If the operations table is not present in `raw_input_dir`.
     """
-    sources = sorted(Path(raw_input_dir).glob(f"{SOURCE_TABLE}.*"))
-    if not sources:
-        raise FileNotFoundError(
-            f"No {SOURCE_TABLE} table under {raw_input_dir}. Expected the INSPIRE release: "
-            "download it, or point input_dir at an existing copy."
-        )
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    out = output_dir / f"{SIDE_TABLE_NAME}.parquet"
     table = build_subject_table(
-        pl.scan_csv(sources[0], infer_schema_length=None)
+        pl.scan_csv(_source(raw_input_dir, SOURCE_TABLE), infer_schema_length=None)
     ).collect()
-    tmp = out.with_name(f".{out.name}.tmp")
-    table.write_parquet(tmp)
-    os.replace(tmp, out)
+    out = _write(table, output_dir / f"{SIDE_TABLE_NAME}.parquet")
     logger.info(f"Wrote {table.height:,} subject rows to {out}")
     return out
 
 
 @Stage.register(stage_name=STAGE_NAME, is_metadata=False, default_config={})
 def main(cfg) -> None:
-    """Write the `subjects` side table of the release in ``input_dir`` for the spec to join."""
+    """Write the `subjects` side table and the staged `diagnosis` of the release in ``input_dir``."""
     if cfg.worker != 0:
         return
     write_subject_table(Path(cfg.input_dir), Path(cfg.stage_cfg.output_dir))
+    write_diagnosis_table(Path(cfg.input_dir), Path(cfg.stage_cfg.output_dir))

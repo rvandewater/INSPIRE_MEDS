@@ -51,6 +51,11 @@ def test_pre_stage_stages_the_side_table_and_leaves_the_release_alone(
         pl.LazyFrame(TABLES["operations"])
     ).collect()
     assert staged.sort("subject_id").equals(expected.sort("subject_id"))
+    # The staged diagnosis table replaces the raw one: the same rows, plus the admission discharge.
+    staged_dx = pl.read_parquet(kept_output / pre_MEDS.STAGE_NAME / "diagnosis.parquet")
+    assert staged_dx.height == len(TABLES["diagnosis"]["subject_id"])
+    assert staged_dx.columns == [*TABLES["diagnosis"], pre_MEDS.ADMISSION_DISCHARGE]
+    assert staged_dx[pre_MEDS.ADMISSION_DISCHARGE].drop_nulls().to_list() == [4000.0]
     assert (kept_output / ".logs" / f"{pre_MEDS.STAGE_NAME}.done").exists()
 
     events = pl.concat(

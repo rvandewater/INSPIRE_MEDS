@@ -7,8 +7,8 @@ sat at 00:00 of `operations.opdate`, hours before the operation took place. The 
 `VITALDB_CASE_ID`, one row per operation, was static (untimed) up to 1.3.0, so every prediction saw how many
 operations the patient would have (#38); it now sits with the first five, only for operations with a VitalDB
 case id. `OPERATION_ID` sits at the operation start, or with the first five where the start is missing.
-A diagnosis, dated by the release to 00:00 of a day, now sits at 23:59:59 of that day (README, "Operation
-times" and "Source caveats").
+A diagnosis, dated by the release to 00:00 of a day, now sits at the discharge of the admission its date
+falls in, or else at 23:59:59 of that day (README, "Operation times" and "Source caveats").
 """
 
 from datetime import datetime, timedelta
@@ -131,17 +131,37 @@ def test_the_procedure_code_falls_back_to_the_operation_end_then_anesthesia_end_
     assert _times(codes) == expected()
 
 
-def test_diagnoses_sit_at_the_end_of_their_date(plain_output: Path):
+def test_diagnoses_sit_at_the_discharge_of_their_admission_or_the_end_of_their_date(
+    plain_output: Path,
+):
     diagnoses = _events(plain_output).filter(
         pl.col("code").str.starts_with("DIAGNOSIS//")
     )
+    # Subject 3 is admitted on day 0 and discharged at minute 4,000 (day 2): its diagnosis dated
+    # day 0 is inside the admission, so it sits at the discharge (the INSPIRE team's advice not to
+    # use an admission's diagnoses during it). The others are dated before any admission and sit
+    # at 23:59:59 of their date.
+    discharge = dict(zip(OPERATIONS["subject_id"], OPERATIONS["discharge_time"]))
     expected = sorted(
-        (subject_id, ORIGIN + timedelta(minutes=chart_time) + END_OF_DAY)
+        (
+            subject_id,
+            ORIGIN + timedelta(minutes=discharge[subject_id])
+            if subject_id == 3
+            else ORIGIN + timedelta(minutes=chart_time) + END_OF_DAY,
+        )
         for subject_id, chart_time in zip(
             TABLES["diagnosis"]["subject_id"], TABLES["diagnosis"]["chart_time"]
         )
     )
     assert sorted(diagnoses.select("subject_id", "time").rows()) == expected
+    # It shares its time with the admission's HOSPITAL_DISCHARGE.
+    events = _events(plain_output)
+    discharge_times = set(
+        events.filter(pl.col("code") == "HOSPITAL_DISCHARGE")
+        .select("subject_id", "time")
+        .rows()
+    )
+    assert (3, ORIGIN + timedelta(minutes=discharge[3])) in discharge_times
 
 
 def test_only_sex_and_race_are_static(plain_output: Path):

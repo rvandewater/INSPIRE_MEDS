@@ -474,9 +474,16 @@ diagnosis:
     cols:
       _origin: '("2016-01-01"::?"%Y-%m-%d")::datetime'
       # `chart_time` is a date (00:00 in every row of 1.4.2), not the time the diagnosis was made.
-      # A diagnosis is placed at 23:59:59 of its date, the latest time the date allows, so that no
-      # prediction made earlier that day sees it (README, "Source caveats").
+      # The INSPIRE team recommends not using the diagnoses of an admission as features during that
+      # admission (INSPIRE team, 2026-11-22): one entered at or after discharge can carry a date inside
+      # the stay. A diagnosis dated inside an admission (admission date to discharge date) is placed at
+      # that admission's discharge; `admission_discharge_time` comes from the inspire_subject_table
+      # pre-stage, which stages this table. Any other diagnosis is placed at 23:59:59 of its date, the
+      # latest time the date allows, so that no prediction made earlier that day sees it (README,
+      # "Source caveats").
+      admission_end_t: "$_origin + $admission_discharge_time::minutes"
       chart_end_t: "$_origin + ($chart_time * 60 + 86399)::seconds"
+      diagnosis_t: "$admission_end_t ?? $chart_end_t"
   # INSPIRE team, 2026-11-22: `icd10_cm` holds the codes recorded in the SNUH EMR in the Korean
   # Standard Classification of Diseases (KCD, based on WHO ICD-10 with Korean additions), in the
   # edition in force on the diagnosis date (KCD-6 to 2015, KCD-7 from 2016, KCD-8 from 2021),
@@ -487,7 +494,7 @@ diagnosis:
   # caveats").
   diagnosis:
     code: 'f"DIAGNOSIS//ICD//10CM//{$icd10_cm ?? ''UNK''}"'
-    time: $chart_end_t
+    time: $diagnosis_t
     # No `_metadata`: suMEDS adds the ICD-10-CM category title and parents (sumeds_rules.yaml). A
     # description here would replace those titles (suMEDS fills only missing descriptions).
 

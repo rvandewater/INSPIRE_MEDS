@@ -25,8 +25,8 @@ meds-extract-run spec=INSPIRE output_dir=$MEDS_OUTPUT_DIR download_dest_dir=$RAW
 ```
 
 This one command gives the complete build. It downloads the raw INSPIRE files into
-`$RAW_INPUT_DIR`, builds a small derived table (the `inspire_subject_table` pre-stage; see
-[Birth and death](#birth-and-death)), runs the eight-stage MEDS-Extract pipeline, which also
+`$RAW_INPUT_DIR`, builds two derived tables (the `inspire_subject_table` pre-stage: one row per
+subject, and diagnoses tied to admissions; see [Birth and death](#birth-and-death)), runs the eight-stage MEDS-Extract pipeline, which also
 describes the codes (see [Code metadata](#code-metadata)), links unit siblings (suMEDS's
 `sumeds_link_unit_siblings` post-stage), writes `unit` in UCUM (suMEDS's `sumeds_normalize_units`
 post-stage), and then fills the official ICD titles and the vocabulary
@@ -103,10 +103,13 @@ MESSY cannot reduce a table over its own rows — self-joins are rejected and df
 row-wise — so the `inspire_subject_table` pre-stage
 ([`src/INSPIRE_MEDS/pre_MEDS.py`](src/INSPIRE_MEDS/pre_MEDS.py), registered under the
 `MEDS_transforms.stages` entry-point group) reduces `operations` to one row per subject, and the
-config joins it back. That is the only Python step this package ships. `meds-extract-run` runs it
-before `convert_to_parquet`; it writes `subjects.parquet` into its own directory
-(`$MEDS_OUTPUT_DIR/inspire_subject_table`), which MEDS-Extract searches before the raw input, so
-the checksum-verified download is never modified. Like every stage directory, it is deleted once the
+config joins it back. The same pre-stage also stages `diagnosis` with the discharge time of the
+admission each diagnosis date falls in (see [Source caveats](#source-caveats-inspire-142)), a range
+match MESSY cannot express either. That is the only Python step this package ships.
+`meds-extract-run` runs it before `convert_to_parquet`; it writes `subjects.parquet` and
+`diagnosis.parquet` into its own directory (`$MEDS_OUTPUT_DIR/inspire_subject_table`), which
+MEDS-Extract searches before the raw input (the staged `diagnosis` replaces the raw one), so the
+checksum-verified download is never modified. Like every stage directory, it is deleted once the
 run has succeeded, unless you pass `"overrides=['cleanup_intermediates=false']"`.
 
 How the two are placed:
@@ -233,9 +236,17 @@ do not change.
     many are dated late cannot be measured. By date, 9.2% of the rows fall within one of the patient's
     admissions (admission day to discharge day), 4.8% within 7 days after a discharge and outside any
     admission, and 24.1% before the first admission; the rest are outpatient-dated.
-    This ETL places each diagnosis at 23:59:59 of its date (up to 1.3.0, at 00:00), the latest time the
-    date allows, so that no prediction made earlier that day sees it. A diagnosis dated on the day of an
-    operation, admission, discharge or death therefore follows those events in the timeline.
+    Following that advice, this ETL places a diagnosis dated inside one of the patient's admissions
+    (admission date to discharge date) at that admission's discharge, the time of its
+    `HOSPITAL_DISCHARGE`, so that no prediction during the stay sees it: in 1.4.2, 219,136 of the
+    2,382,670 diagnosis rows (9.2%, of 92,564 patients), a median of 4 days after their date (95th
+    percentile 30). A date that falls in two admissions (a discharge and a readmission on one day; 15
+    rows) takes the later discharge. The same code dated on several days of one admission now shares that
+    time and becomes one row (21,232 fewer rows). Every other diagnosis is at 23:59:59 of its date, the latest time the
+    date allows, so that no prediction made earlier that day sees it (up to 1.3.0, all were at 00:00). A
+    diagnosis dated on the day of an operation or death outside an admission therefore follows those
+    events, and one dated inside an admission shares the timestamp of its `HOSPITAL_DISCHARGE`: a task
+    that predicts at the discharge sees it only with an inclusive window end.
 - **Procedures.** In 1.4.2, `operations.icd10_pcs` was predicted from the procedure name by a model; the
     ICD-10-PCS 2022 table was used only to fix laterality. v1.5 re-derives it from the ICD-10-PCS 2022
     code set.
@@ -524,6 +535,19 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
     of about 11 days after it (see [Birth and death](#birth-and-death)). On the full 1.4.2 release, 942 of
     the 13,323 deaths are `in-hospital` and 12,381 `registry`. Times, codes and the number of deaths are
     unchanged; a reader that expected a null `text_value` on `MEDS_DEATH` sees a string.
+- **A diagnosis dated inside an admission is at that admission's discharge.** The INSPIRE team recommends
+    not using the diagnoses of an admission as features during that admission, since one entered at or
+    after discharge can carry a date inside the stay (see [Source caveats](#source-caveats-inspire-142)).
+    A diagnosis dated from an admission's admission date to its discharge date now sits at its
+    `HOSPITAL_DISCHARGE` time instead of 23:59:59 of its date; the `inspire_subject_table` pre-stage stages
+    `diagnosis` with that discharge time. On the full 1.4.2 release, 219,136 diagnosis rows of 92,564
+    patients move, a median of 4 days later (95th percentile 30 days); the same code dated on several days
+    of one admission now merges into one row, so diagnosis rows fall from 2,382,670 to 2,361,438, and
+    events from 19,953,684 to 19,786,899. Diagnosis rows after the patient's `MEDS_DEATH` rise from 2,212
+    (854 patients) to 4,095 (1,077 patients): in about half of the admissions with an in-hospital death the
+    release records the discharge after the death. Codes are unchanged. To migrate, a task that predicts
+    during an admission no longer sees that admission's diagnoses; to reproduce the old time, take 23:59:59
+    of the day the diagnosis was dated, which the release keeps only in `diagnosis.chart_time`.
 
 ### 1.3.0 (2026-11-27)
 

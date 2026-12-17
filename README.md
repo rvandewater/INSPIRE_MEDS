@@ -476,7 +476,7 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
 
 ## Breaking changes
 
-### Unreleased
+### 1.4.0 (2026-12-17)
 
 - **An operation's own codes are at its operating-room entry or exit, not at 00:00 of its date.**
     `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…`

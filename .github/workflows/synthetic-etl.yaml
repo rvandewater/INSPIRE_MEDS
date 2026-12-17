@@ -78,6 +78,10 @@ jobs:
           )
           ops.write_csv(raw / "operations.csv")
           (raw / "subjects.csv").unlink()
+          # Likewise the staged diagnosis table's admission_discharge_time, which the pre-stage
+          # derives from the admissions of operations.
+          dx = pl.read_csv(raw / "diagnosis.csv", infer_schema_length=None)
+          dx.drop("admission_discharge_time", strict=False).write_csv(raw / "diagnosis.csv")
           EOF
           uv run --locked meds-extract-run spec=INSPIRE output_dir=./INSPIRE_meds_synth \
             input_dir=raw_synthetic do_download=false

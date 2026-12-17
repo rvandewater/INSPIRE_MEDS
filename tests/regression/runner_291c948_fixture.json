@@ -139,7 +139,7 @@
       "events": 3
     },
     "MEDS_DEATH": {
-      "description": "Death (MEDS standard code); the in-hospital death time from the EMR (operations.inhosp_death_time) where there is one, else 00:00 of the date the death was registered with the Korean Ministry of the Interior and Safety (allcause_death_time, a median of about 11 days after the death; follow-up to 2023-06-15). About 2% of patients could not be linked to the registry, so no event means no recorded death, not survival",
+      "description": "Death (MEDS standard code); the in-hospital death time from the EMR (operations.inhosp_death_time) where there is one, else 00:00 of the date the death was registered with the Korean Ministry of the Interior and Safety (allcause_death_time, a median of about 11 days after the death; follow-up to 2023-06-15). text_value names the source: in-hospital or registry. About 2% of patients could not be linked to the registry, so no event means no recorded death, not survival",
       "events": 2
     },
     "OPERATION_DATE": {
@@ -151,7 +151,7 @@
       "events": 4
     },
     "OPERATION_ID": {
-      "description": "Operation identifier, in text_value, recorded at the operation start (INSPIRE operations.op_id; a random number beginning with 4)",
+      "description": "Operation identifier, in text_value, recorded at the operation start, or at the operating-room entry where the start is missing (INSPIRE operations.op_id; a random number beginning with 4)",
       "events": 4
     },
     "OPERATION//START": {
@@ -183,7 +183,7 @@
       "events": 2
     },
     "VITALDB_CASE_ID": {
-      "description": "Identifier of the same case in the open VitalDB dataset, in text_value, recorded at the operating-room entry (INSPIRE operations.case_id)",
+      "description": "Identifier of the same case in the open VitalDB dataset, an integer in text_value, recorded at the operating-room entry; only operations with a VitalDB recording have one (INSPIRE operations.case_id)",
       "events": 4
     },
     "WARD_VITAL//hr///min": {

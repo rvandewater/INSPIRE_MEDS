@@ -20,7 +20,9 @@ OPERATIONS = {
     "subject_id": [1, 1, 2, 3],
     # Subject 1's two operations are in one admission.
     "hadm_id": [200000001, 200000001, 200000002, 200000003],
-    "case_id": [1, 2, None, None],
+    # Floats, as INSPIRE 1.4.2 writes them (1234.0), some of them negative; two operations have no
+    # VitalDB recording.
+    "case_id": [1.0, -2.0, None, None],
     "opdate": [0, 1440, 0, 0],
     # Subject 1 straddles a 5-year age bin across two operations of one admission.
     "age": [60, 65, 40, 70],

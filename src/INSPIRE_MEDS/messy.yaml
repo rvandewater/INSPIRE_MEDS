@@ -76,7 +76,8 @@ operations:
       # Written by the `inspire_subject_table` pre-stage; the release has no such table.
       subjects:
         key: subject_id
-        cols: { birth_age: min, death_min: min }
+        # One row per subject, so `min` passes each value through.
+        cols: { birth_age: min, death_min: min, death_source: min }
     cols:
       _origin: '("2016-01-01"::?"%Y-%m-%d")::datetime'
       # birth_age is the age at the first admission (the anchor, offset 0): the age recorded on its
@@ -109,9 +110,17 @@ operations:
       # operation is over, so the patient's exit from the operating room; where there is none, the
       # operation end, then the anesthesia end, then 23:59:59 of its date.
       procedure_t: "$orout_t ?? $opend_t ?? $anend_t ?? $opdate_end_t"
+      # The OPERATION_ID row: the operation start; where there is none, the time of the pre-operative
+      # codes, so that an operation always keeps its id row (a null time would drop it).
+      op_id_t: "$opstart_t ?? $operation_t"
+      # The VITALDB_CASE_ID row: the time of the pre-operative codes where the operation has a VitalDB
+      # case id, else null, which drops the row (most operations have no VitalDB recording). dftly has
+      # no null test, so a missing id is coalesced to '' (7,261 ids of 1.4.2 are negative: not a test
+      # on the value).
+      case_t: "$operation_t if ($case_id::str ?? '') != ''"
   op_id: # Number, A random number starts with 4 for the operation.
     code: OPERATION_ID
-    time: $opstart_t
+    time: $op_id_t
     hadm_id: $hadm_id
     operation_id: $op_id
     text_value: $op_id::str
@@ -119,23 +128,27 @@ operations:
     _metadata:
       _self:
         description: >-
-          "Operation identifier, in text_value, recorded at the operation start (INSPIRE
-          operations.op_id; a random number beginning with 4)"
+          "Operation identifier, in text_value, recorded at the operation start, or at the
+          operating-room entry where the start is missing (INSPIRE operations.op_id; a random number
+          beginning with 4)"
   case_id: # Number, A linker to VitalDB Open Dataset
     code: VITALDB_CASE_ID
     # Timed, not static: there is one row per operation, and a static row is in every input window,
-    # so the rows would tell every prediction how many operations the patient will have (#38).
-    time: $operation_t
+    # so the rows would tell every prediction how many operations the patient will have (#38). Only
+    # operations with a VitalDB case id get a row (case_t).
+    time: $case_t
     hadm_id: $hadm_id
     operation_id: $op_id
-    text_value: $case_id::str
+    # INSPIRE 1.4.2 writes case_id as a float (1234.0); VitalDB case ids are integers (1234).
+    text_value: $case_id::float64::int64::str
     # Source: the column comment (linker to the VitalDB open dataset); physionet:inspire-1.4.2
     # Parent Projects (VitalDB)
     _metadata:
       _self:
         description: >-
-          "Identifier of the same case in the open VitalDB dataset, in text_value, recorded at the
-          operating-room entry (INSPIRE operations.case_id)"
+          "Identifier of the same case in the open VitalDB dataset, an integer in text_value,
+          recorded at the operating-room entry; only operations with a VitalDB recording have one
+          (INSPIRE operations.case_id)"
   opdate: # Relative Time, Operation date
     code: OPERATION_DATE
     time: $operation_t
@@ -390,6 +403,9 @@ operations:
   death_time: # Relative Time, The time for death
     code: MEDS_DEATH
     time: $date_of_death
+    # Which source the time comes from: "in-hospital" (exact) or "registry" (00:00 of the
+    # registration date, after the death), from the inspire_subject_table pre-stage.
+    text_value: $death_source
     # Source: physionet:inspire-1.4.2 Release Notes 1.3 (all-cause mortality column); INSPIRE
     # team, 2026-11-22 (allcause_death_time is the date the death was registered with the
     # Ministry of the Interior and Safety, linkage of 2023-06-15; inhosp_death_time is the actual
@@ -400,8 +416,9 @@ operations:
           "Death (MEDS standard code); the in-hospital death time from the EMR
           (operations.inhosp_death_time) where there is one, else 00:00 of the date the death was
           registered with the Korean Ministry of the Interior and Safety (allcause_death_time, a
-          median of about 11 days after the death; follow-up to 2023-06-15). About 2% of patients
-          could not be linked to the registry, so no event means no recorded death, not survival"
+          median of about 11 days after the death; follow-up to 2023-06-15). text_value names the
+          source: in-hospital or registry. About 2% of patients could not be linked to the
+          registry, so no event means no recorded death, not survival"
 
 labs:
   _table:

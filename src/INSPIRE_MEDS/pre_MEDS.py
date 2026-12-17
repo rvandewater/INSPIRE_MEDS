@@ -55,7 +55,7 @@ def build_subject_table(operations: pl.LazyFrame) -> pl.LazyFrame:
         operations: The raw operations table.
 
     Returns:
-        A frame of `subject_id`, `birth_age` and `death_min`, one row per subject.
+        A frame of `subject_id`, `birth_age`, `death_min` and `death_source`, one row per subject.
 
     `birth_age` is the patient's estimated age, in years, at the start of their first admission
     (offset 0, the anchor of every INSPIRE offset): the smallest age recorded in that admission,
@@ -75,6 +75,10 @@ def build_subject_table(operations: pl.LazyFrame) -> pl.LazyFrame:
     in-hospital time is preferred even where the registration date is earlier (a death registered
     on the day it happened). `death_min` is null only when the subject has neither record.
 
+    `death_source` says which of the two `death_min` is: ``"in-hospital"`` (the exact time) or
+    ``"registry"`` (00:00 of the registration date, a median of about 11 days after the death), so
+    that a mortality task can tell an exact death time from an upper bound. Null without a death.
+
     Examples:
         >>> ops = pl.LazyFrame({
         ...     "subject_id": [1, 1, 2, 3, 4],
@@ -85,18 +89,18 @@ def build_subject_table(operations: pl.LazyFrame) -> pl.LazyFrame:
         ...     "allcause_death_time": [1440.0, 1440.0, None, None, 4320.0],
         ... })
         >>> table = build_subject_table(ops).collect().sort("subject_id")
-        >>> table.select("subject_id", "death_min")
-        shape: (4, 2)
-        ┌────────────┬───────────┐
-        │ subject_id ┆ death_min │
-        │ ---        ┆ ---       │
-        │ i64        ┆ f64       │
-        ╞════════════╪═══════════╡
-        │ 1          ┆ 1440.0    │
-        │ 2          ┆ 3000.0    │
-        │ 3          ┆ null      │
-        │ 4          ┆ 4500.0    │
-        └────────────┴───────────┘
+        >>> table.select("subject_id", "death_min", "death_source")
+        shape: (4, 3)
+        ┌────────────┬───────────┬──────────────┐
+        │ subject_id ┆ death_min ┆ death_source │
+        │ ---        ┆ ---       ┆ ---          │
+        │ i64        ┆ f64       ┆ str          │
+        ╞════════════╪═══════════╪══════════════╡
+        │ 1          ┆ 1440.0    ┆ registry     │
+        │ 2          ┆ 3000.0    ┆ in-hospital  │
+        │ 3          ┆ null      ┆ null         │
+        │ 4          ┆ 4500.0    ┆ in-hospital  │
+        └────────────┴───────────┴──────────────┘
         >>> [None if a is None else round(a, 4) for a in table["birth_age"]]
         [75.0, 59.9945, None, 50.0]
 
@@ -116,11 +120,15 @@ def build_subject_table(operations: pl.LazyFrame) -> pl.LazyFrame:
         .sort_by([~first_admission, pl.col("age"), pl.col("opdate")], nulls_last=True)
         .first()
     )
+    inhosp = pl.col("inhosp_death_time").min()
+    registry = pl.col("allcause_death_time").min()
     return operations.group_by("subject_id").agg(
         birth_age=birth_age.cast(pl.Float64),
-        death_min=pl.coalesce(
-            pl.col("inhosp_death_time").min(), pl.col("allcause_death_time").min()
-        ).cast(pl.Float64),
+        death_min=pl.coalesce(inhosp, registry).cast(pl.Float64),
+        death_source=pl.when(inhosp.is_not_null())
+        .then(pl.lit("in-hospital"))
+        .when(registry.is_not_null())
+        .then(pl.lit("registry")),
     )
 
 

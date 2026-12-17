@@ -109,3 +109,16 @@ def test_deprecated_alias_runs_meds_extract_run(
     assert (
         built.read_bytes() == (plain_output / "metadata" / "codes.parquet").read_bytes()
     )
+
+
+def test_death_names_its_source(plain_output: Path):
+    """Subject 1 has only a registration date; subject 2 died in hospital (and was registered the
+    same day), so the death time is exact. `text_value` tells the two apart."""
+    events = pl.concat(
+        [pl.read_parquet(fp) for fp in (plain_output / "data").rglob("*.parquet")]
+    )
+    deaths = events.filter(pl.col("code") == "MEDS_DEATH")
+    assert dict(deaths.select("subject_id", "text_value").iter_rows()) == {
+        1: "registry",
+        2: "in-hospital",
+    }

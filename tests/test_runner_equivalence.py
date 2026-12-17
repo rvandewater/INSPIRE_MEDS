@@ -37,11 +37,14 @@ def test_same_codes_descriptions_and_event_counts(plain_output: Path):
     assert all(any(c.startswith(f"{stem}//") for c in counts) for stem in stems), stems
     # Since then the fixture gained a lab item with a blank unit (`plt`, conftest.py), which gives
     # one more event under `LAB//plt//UNK`; the padded units of `wbc` and `hr` give the same codes.
+    # `VITALDB_CASE_ID` is written only for the two operations with a VitalDB case id (#38), not for
+    # all four.
     expected = {
         **golden["codes"],
         "LAB//plt//UNK": {"description": "Platelet count", "events": 1},
+        "VITALDB_CASE_ID": {**golden["codes"]["VITALDB_CASE_ID"], "events": 2},
     }
-    assert events.height == golden["events"] + 1
+    assert events.height == golden["events"] + 1 - 2
     assert built == expected
 
 

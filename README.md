@@ -173,12 +173,12 @@ later (quartiles 8.1 to 14.2). The release holds only operations that took place
 date would show the operation, its emergency flag and its procedure code to any prediction made earlier
 that day. The codes are placed instead at:
 
-| Codes                                                                                                 | Time                    | Where that time is missing                                     |
-| ----------------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
-| `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…` | `OR_IN` (`orin_time`)   | `anstart_time`, then `opstart_time`, then 23:59:59 of `opdate` |
-| `ICD//10PCS//…`                                                                                       | `OR_OUT` (`orout_time`) | `opend_time`, then `anend_time`, then 23:59:59 of `opdate`     |
+| Codes                                                                                                                    | Time                    | Where that time is missing                                     |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------- | -------------------------------------------------------------- |
+| `VITALDB_CASE_ID`, `OPERATION_DATE`, `ASA//…`, `EMERGENCY_OPERATION//…`, `ADMISSION_DEPARTMENT//…`, `ANESTHESIA_TYPE//…` | `OR_IN` (`orin_time`)   | `anstart_time`, then `opstart_time`, then 23:59:59 of `opdate` |
+| `ICD//10PCS//…`                                                                                                          | `OR_OUT` (`orout_time`) | `opend_time`, then `anend_time`, then 23:59:59 of `opdate`     |
 
-The first five are known before the operation. `OR_IN` is the earliest of the operation's recorded times
+The first six are known when the operation begins. `OR_IN` is the earliest of the operation's recorded times
 for all but 95 of the 130,960 operations of 1.4.2 (mostly anesthesia started before the patient entered the
 operating room), and every operation of 1.4.2 has one. The procedure code is the procedure performed, which
 can differ from the one planned (an operation converted from laparoscopic to open, say); in 1.4.2 it was
@@ -186,8 +186,14 @@ predicted by a model from the procedure name, and whether that name is the plann
 procedure is not documented. It is therefore placed at the end of the operation. 23:59:59 is the latest
 time the date allows.
 
+**No static row per operation.** A static (untimed) row is in every input window, at every prediction
+time. Up to 1.3.0 `VITALDB_CASE_ID` was static and, from 1.2.0, written once per operation, so the number of
+these rows told every prediction how many operations the patient would have, later ones included
+([#38](https://github.com/rvandewater/INSPIRE_MEDS/issues/38)). The only static rows now are `SEX//…` and
+`RACE//…`, one of each per subject.
+
 **Ties with a prediction time.** Each of these codes shares its timestamp with an event of the same
-operation: the first five with `OR_IN`, the procedure code with `OR_OUT`. A task that predicts at an
+operation: the first six with `OR_IN`, the procedure code with `OR_OUT`. A task that predicts at an
 operation's `OR_IN` sees its ASA class, emergency flag, department and anesthesia type only if its
 observation window includes its end (in [ACES](https://github.com/justin13601/ACES), `end_inclusive: True`
 on the window that ends at the prediction time); with an exclusive end it sees none of them. Likewise, a
@@ -479,6 +485,18 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
     already did. Codes, values and the number of rows are unchanged. The number of events rises by
     174,218, because a diagnosis no longer shares 00:00 with the other events of its day; with the change
     above, from 19,783,903 to 19,953,684. To migrate, take 00:00 of the day of the event.
+- **`VITALDB_CASE_ID` is at its operation's `OR_IN`, not static.** It was a static (untimed) row, and from
+    1.2.0 one per operation, so every prediction saw how many operations the patient would have, later
+    ones included ([#38](https://github.com/rvandewater/INSPIRE_MEDS/issues/38)). It is now at the
+    operation's `OR_IN` time, with the fallbacks of the other pre-operative codes (see
+    [Operation times](#operation-times)). On the full 1.4.2 release all 130,960 rows (21,099 of them with a
+    case id) move to their operation's `OR_IN`, and static rows fall from 330,732 to 199,772: `SEX//…` and
+    `RACE//…`, one of each for each of the 99,886 subjects. Codes, values, the number of rows and the number
+    of events are unchanged, because every `OR_IN` already is an event. How much the static rows gave away:
+    up to 1.1.0 they were one per distinct case id of a subject (106,626 rows; 5,551 subjects had more than
+    one), from 1.2.0 one per operation (21,565 subjects had more than one). To migrate, read a VitalDB case
+    id from the `VITALDB_CASE_ID` row with the operation's `operation_id`; to reproduce the old row, set its
+    time to null.
 
 ### 1.3.0 (2026-11-27)
 

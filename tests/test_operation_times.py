@@ -4,6 +4,8 @@
 describe one operation before it starts; `ICD//10PCS//…` is the procedure it performed. Up to 1.3.0 all six
 sat at 00:00 of `operations.opdate`, hours before the operation took place. The first five now sit at its
 `OR_IN` time and the procedure code at its `OR_OUT` time, each with fallbacks where that time is missing.
+`VITALDB_CASE_ID`, one row per operation, was static (untimed) up to 1.3.0, so every prediction saw how many
+operations the patient would have (#38); it now sits with the first five.
 A diagnosis, dated by the release to 00:00 of a day, now sits at 23:59:59 of that day (README, "Operation
 times" and "Source caveats").
 """
@@ -21,7 +23,8 @@ from INSPIRE_MEDS import MESSY_CFG
 
 ORIGIN = datetime(2016, 1, 1)
 END_OF_DAY = timedelta(hours=23, minutes=59, seconds=59)
-PREOPERATIVE_CODES = r"^(OPERATION_DATE$|ASA//|EMERGENCY_OPERATION//|ADMISSION_DEPARTMENT//|ANESTHESIA_TYPE//)"
+PREOPERATIVE_CODES = r"^(VITALDB_CASE_ID$|OPERATION_DATE$|ASA//|EMERGENCY_OPERATION//|ADMISSION_DEPARTMENT//|ANESTHESIA_TYPE//)"
+N_PREOPERATIVE = 6
 PROCEDURE_CODES = r"^ICD//10PCS//"
 
 
@@ -47,10 +50,10 @@ def test_operation_codes_sit_at_the_operating_room_entry_and_exit(plain_output: 
     events = _events(plain_output)
     preoperative = events.filter(pl.col("code").str.contains(PREOPERATIVE_CODES))
     procedure = events.filter(pl.col("code").str.contains(PROCEDURE_CODES))
-    # Five pre-operative codes and one procedure code for each operation, one row each.
+    # Six pre-operative codes and one procedure code for each operation, one row each.
     op_ids = sorted(OPERATIONS["op_id"])
     assert preoperative.group_by("operation_id").len().sort("operation_id").rows() == [
-        (op_id, 5) for op_id in op_ids
+        (op_id, N_PREOPERATIVE) for op_id in op_ids
     ]
     assert sorted(procedure["operation_id"]) == op_ids
     # Operation 400000001 is dated day 0, enters the operating room at 10:00 and leaves at 13:00:
@@ -103,7 +106,7 @@ def test_preoperative_codes_fall_back_to_the_anesthesia_start_then_operation_sta
 ):
     events = _extract_operations(**dict.fromkeys(missing, pl.Int64))
     codes = events.filter(pl.col("code").str.contains(PREOPERATIVE_CODES))
-    assert codes.height == 5 * len(OPERATIONS["op_id"])
+    assert codes.height == N_PREOPERATIVE * len(OPERATIONS["op_id"])
     assert _times(codes) == expected()
 
 
@@ -135,3 +138,20 @@ def test_diagnoses_sit_at_the_end_of_their_date(plain_output: Path):
         )
     )
     assert sorted(diagnoses.select("subject_id", "time").rows()) == expected
+
+
+def test_only_sex_and_race_are_static(plain_output: Path):
+    # A static row is in every input window. One per operation (as VITALDB_CASE_ID was up to 1.3.0)
+    # would tell every prediction how many operations the patient will have, so only the
+    # subject-level SEX and RACE are untimed, once per subject.
+    static = _events(plain_output).filter(pl.col("time").is_null())
+    assert static["code"].str.extract(r"^([A-Z_]+)//").unique().sort().to_list() == [
+        "RACE",
+        "SEX",
+    ]
+    assert (
+        static.group_by("subject_id", pl.col("code").str.extract(r"^([A-Z_]+)//"))
+        .len()["len"]
+        .max()
+        == 1
+    )

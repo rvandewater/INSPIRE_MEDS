@@ -183,7 +183,7 @@
       "events": 2
     },
     "VITALDB_CASE_ID": {
-      "description": "Identifier of the same case in the open VitalDB dataset, in text_value; a static (untimed) event (INSPIRE operations.case_id)",
+      "description": "Identifier of the same case in the open VitalDB dataset, in text_value, recorded at the operating-room entry (INSPIRE operations.case_id)",
       "events": 4
     },
     "WARD_VITAL//hr///min": {

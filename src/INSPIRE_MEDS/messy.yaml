@@ -97,8 +97,8 @@ operations:
       anend_t: "$_origin + $anend_time::minutes"
       cpbon_t: "$_origin + $cpbon_time::minutes"
       cpboff_t: "$_origin + $cpboff_time::minutes"
-      # The time of an operation's pre-operative codes (OPERATION_DATE, ASA, emergency, department,
-      # anesthesia type): the patient's entry into the operating room, the earliest of the operation's
+      # The time of an operation's pre-operative codes (VITALDB_CASE_ID, OPERATION_DATE, ASA, emergency,
+      # department, anesthesia type): the patient's entry into the operating room, the earliest of the operation's
       # recorded times for all but 95 of the 130,960 operations of 1.4.2. Not 00:00 of `opdate`, which is
       # hours before the operation took place (README, "Operation times"). Every operation of 1.4.2 has
       # an orin_time; where one has none, the anesthesia start, then the operation start, then 23:59:59
@@ -123,7 +123,9 @@ operations:
           operations.op_id; a random number beginning with 4)"
   case_id: # Number, A linker to VitalDB Open Dataset
     code: VITALDB_CASE_ID
-    time: null
+    # Timed, not static: there is one row per operation, and a static row is in every input window,
+    # so the rows would tell every prediction how many operations the patient will have (#38).
+    time: $operation_t
     hadm_id: $hadm_id
     operation_id: $op_id
     text_value: $case_id::str
@@ -132,8 +134,8 @@ operations:
     _metadata:
       _self:
         description: >-
-          "Identifier of the same case in the open VitalDB dataset, in text_value; a static
-          (untimed) event (INSPIRE operations.case_id)"
+          "Identifier of the same case in the open VitalDB dataset, in text_value, recorded at the
+          operating-room entry (INSPIRE operations.case_id)"
   opdate: # Relative Time, Operation date
     code: OPERATION_DATE
     time: $operation_t

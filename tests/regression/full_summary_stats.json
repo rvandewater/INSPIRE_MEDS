@@ -199,7 +199,7 @@
   "counts": {
     "n_events": 19953684,
     "n_measurements": 140714606,
-    "n_static_measurements": 330732,
+    "n_static_measurements": 199772,
     "n_subjects": 99900,
     "n_subjects_with_birth": 99886,
     "n_subjects_with_death": 13323,
@@ -222,7 +222,7 @@
     }
   },
   "dataset": {
-    "created_at": "2026-12-05T22:15:11.375198+00:00",
+    "created_at": "2026-12-17T15:25:22.334421+00:00",
     "dataset_name": "INSPIRE",
     "dataset_version": "1.4.2:1.3.0",
     "description_uri": "https://physionet.org/content/inspire/1.4.2/",
@@ -252,7 +252,7 @@
         ]
       },
       "enriched": true,
-      "enriched_at": "2026-12-05T22:15:35Z",
+      "enriched_at": "2026-12-17T15:25:37Z",
       "ontology_source": "rvandewater/sumeds-ontologies@v0.2.0",
       "options": {
         "child_codes": false,
@@ -270,18 +270,18 @@
   },
   "dataset_digest": {
     "by_file": null,
-    "code_metadata": "sha256:daf9bfed735443e067a7ed05c021aa4d86429ffb128d0169771638814eb22695",
-    "combined": "sha256:8ed492094cc5c073ce59725b079d1d2204122f75fe9f912aea8ce873af5a9c5c",
+    "code_metadata": "sha256:22d8c2376184debc02aeffcfb8bd5f1b96f27e16403be048b3eb0ae850e92206",
+    "combined": "sha256:60e3657b445ff1ccd6a1a820fa49f69e90cdafc10077735d5132ae420dfdb80f",
     "data": {
-      "digest": "sha256:b534b0e695d11e1a17178c2a2a4908b7af581fe0959f4769551b3963dc365cdb",
+      "digest": "sha256:6a5eee580a982609e3d1640102d955d37a6da553f25fe0b66baa414ffe2c8749",
       "n_files": 100
     },
-    "dataset_metadata": "sha256:8f10d25319a34d35f6e84a4086c7f04a14ba86c33e6e7da4d64d80effbb58353",
+    "dataset_metadata": "sha256:2d042defa04425c32c3ea89d9e513bab45e54c3c7d622f287c25da00289f97ac",
     "method": "files",
     "n_files": 103,
     "subject_splits": "sha256:f387fc5ba995a9a8b13d2521699dddc0449e80009ee5cd20337915ab66860b92"
   },
-  "extracted_at": "2026-12-05T22:17:59.105221",
+  "extracted_at": "2026-12-17T15:25:43.153695",
   "layout": {
     "code_metadata_columns": {
       "code": "String",
@@ -363,18 +363,18 @@
       "std": 506.81
     },
     "measurements_per_day": {
-      "mean": 9.097,
+      "mean": 9.107,
       "n": 99900,
       "quantiles": {
-        "p1": 0.371275,
-        "p25": 2.21885,
-        "p5": 0.775091,
-        "p50": 4.27903,
-        "p75": 8.59414,
-        "p95": 26.8776,
-        "p99": 88.7286
+        "p1": 0.372102,
+        "p25": 2.22368,
+        "p5": 0.778171,
+        "p50": 4.28571,
+        "p75": 8.60468,
+        "p95": 26.8993,
+        "p99": 88.7804
       },
-      "std": 25.556
+      "std": 25.571
     },
     "n_events": {
       "mean": 199.74,
@@ -561,47 +561,47 @@
         "n_subjects": 3261
       },
       "2015": {
-        "n_measurements": 4256658,
+        "n_measurements": 4256661,
         "n_subjects": 94698
       },
       "2016": {
-        "n_measurements": 117978850,
+        "n_measurements": 118094718,
         "n_subjects": 99900
       },
       "2017": {
-        "n_measurements": 5722650,
+        "n_measurements": 5727910,
         "n_subjects": 14206
       },
       "2018": {
-        "n_measurements": 4051875,
+        "n_measurements": 4054964,
         "n_subjects": 9306
       },
       "2019": {
-        "n_measurements": 2618488,
+        "n_measurements": 2620581,
         "n_subjects": 6653
       },
       "2020": {
-        "n_measurements": 1925978,
+        "n_measurements": 1927536,
         "n_subjects": 4777
       },
       "2021": {
-        "n_measurements": 1465688,
+        "n_measurements": 1466834,
         "n_subjects": 3469
       },
       "2022": {
-        "n_measurements": 1015579,
+        "n_measurements": 1016448,
         "n_subjects": 2543
       },
       "2023": {
-        "n_measurements": 694658,
+        "n_measurements": 695260,
         "n_subjects": 1691
       },
       "2024": {
-        "n_measurements": 380951,
+        "n_measurements": 381294,
         "n_subjects": 1116
       },
       "2025": {
-        "n_measurements": 166040,
+        "n_measurements": 166169,
         "n_subjects": 656
       },
       "2026": {
@@ -617,7 +617,7 @@
         "n_years": 6
       }
     },
-    "n_measurements_with_time": 140383874,
+    "n_measurements_with_time": 140514834,
     "n_years_observed": 45
   }
 }

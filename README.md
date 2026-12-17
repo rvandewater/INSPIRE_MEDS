@@ -119,7 +119,11 @@ How the two are placed:
 - **`MEDS_DEATH`** is `inhosp_death_time`, the actual time of an in-hospital death, where there is one, and
     otherwise `allcause_death_time`, 00:00 of the date the death was registered (a median of about 11 days
     after it). Follow-up ends on 2023-06-15. No `MEDS_DEATH` means no recorded death: for the about 2% of
-    patients who could not be linked to the registry, vital status is unknown.
+    patients who could not be linked to the registry, vital status is unknown. Its `text_value` names the
+    source: `in-hospital`, an exact time, or `registry`, an upper bound (the death happened before it). In
+    1.4.2, 942 of the 13,323 deaths are `in-hospital` and 12,381 `registry`. A task whose window is short
+    next to that delay (mortality within 30 days of discharge, say) can keep exact times only, widen its
+    window for `registry` deaths, or report both.
 
 | Was (`pre_MEDS.py`)                                  | Now                                                                                                     |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -144,7 +148,12 @@ extension columns, both listed under `raw_source_id_columns` in `metadata/datase
 `hadm_id` is the name the MIMIC-IV ETL and the other MEDS ETLs give the hospital admission
 ([alignEHR#55](https://github.com/rvandewater/alignEHR/issues/55)). `WEIGHT`, `HEIGHT`,
 `HOSPITAL_ADMISSION` and `HOSPITAL_DISCHARGE` are per admission and carry `hadm_id` only. The
-`OPERATION_ID` event still holds `op_id` in its `text_value`.
+`OPERATION_ID` event still holds `op_id` in its `text_value`; it sits at the operation start, or, where
+there is none, at the time of the operation's pre-operative codes (see [Operation times](#operation-times)),
+so that no operation loses its id row. `VITALDB_CASE_ID` holds the VitalDB case id in its `text_value`, as
+an integer (`1234`; the release writes `1234.0`), and only operations with a case id have one (21,099 of
+the 130,960 operations of 1.4.2). 7,261 of those ids are negative; what a negative id means is not
+documented (v1.5 announces a fix of a `case_id` issue), so they are kept as they are.
 
 `operation_id` tells apart the attributes of several operations on the same day: up to 1.3.0 those codes
 were all placed at 00:00 of the operation date (see [Operation times](#operation-times)), so before it two
@@ -497,6 +506,24 @@ the baseline. A MEDS-Extract, suMEDS or polars upgrade can also move the output,
     one), from 1.2.0 one per operation (21,565 subjects had more than one). To migrate, read a VitalDB case
     id from the `VITALDB_CASE_ID` row with the operation's `operation_id`; to reproduce the old row, set its
     time to null.
+- **`VITALDB_CASE_ID` only where there is a case id, and as an integer.** Up to 1.3.0 every operation had a
+    `VITALDB_CASE_ID` row, with an empty `text_value` where the operation has no VitalDB case id, and the id
+    as the release writes it, a float (`1234.0`). Now only operations with a case id have a row, and the id
+    is an integer (`1234`), as VitalDB writes it. On the full 1.4.2 release, 109,861 of the 130,960 rows go
+    (they had no id and shared their time with `OR_IN`) and the other 21,099 keep their time; 7,261 of
+    their ids are negative and are kept as they are. Events are unchanged. To migrate, an operation
+    without a `VITALDB_CASE_ID` row has no case id; compare ids as integers, or append `.0` to reproduce
+    the old strings.
+- **`OPERATION_ID` falls back to the operating-room entry.** It is at the operation start; where that is
+    missing, the row had a null time and was dropped. It now falls back to the time of the operation's
+    pre-operative codes (`OR_IN`, then the anesthesia start, then 23:59:59 of `opdate`). On the full 1.4.2
+    release this restores the `OPERATION_ID` rows of the 12 operations without an `opstart_time`, at their
+    `OR_IN`. Every operation now has one.
+- **`MEDS_DEATH` names its source in `text_value`: `in-hospital` or `registry`.** `in-hospital` is the
+    exact time of an in-hospital death; `registry` is 00:00 of the date the death was registered, a median
+    of about 11 days after it (see [Birth and death](#birth-and-death)). On the full 1.4.2 release, 942 of
+    the 13,323 deaths are `in-hospital` and 12,381 `registry`. Times, codes and the number of deaths are
+    unchanged; a reader that expected a null `text_value` on `MEDS_DEATH` sees a string.
 
 ### 1.3.0 (2026-11-27)
 

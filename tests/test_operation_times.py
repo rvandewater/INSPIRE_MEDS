@@ -5,7 +5,8 @@ describe one operation before it starts; `ICD//10PCS//…` is the procedure it p
 sat at 00:00 of `operations.opdate`, hours before the operation took place. The first five now sit at its
 `OR_IN` time and the procedure code at its `OR_OUT` time, each with fallbacks where that time is missing.
 `VITALDB_CASE_ID`, one row per operation, was static (untimed) up to 1.3.0, so every prediction saw how many
-operations the patient would have (#38); it now sits with the first five.
+operations the patient would have (#38); it now sits with the first five, only for operations with a VitalDB
+case id. `OPERATION_ID` sits at the operation start, or with the first five where the start is missing.
 A diagnosis, dated by the release to 00:00 of a day, now sits at 23:59:59 of that day (README, "Operation
 times" and "Source caveats").
 """
@@ -23,8 +24,10 @@ from INSPIRE_MEDS import MESSY_CFG
 
 ORIGIN = datetime(2016, 1, 1)
 END_OF_DAY = timedelta(hours=23, minutes=59, seconds=59)
-PREOPERATIVE_CODES = r"^(VITALDB_CASE_ID$|OPERATION_DATE$|ASA//|EMERGENCY_OPERATION//|ADMISSION_DEPARTMENT//|ANESTHESIA_TYPE//)"
-N_PREOPERATIVE = 6
+PREOPERATIVE_CODES = r"^(OPERATION_DATE$|ASA//|EMERGENCY_OPERATION//|ADMISSION_DEPARTMENT//|ANESTHESIA_TYPE//)"
+N_PREOPERATIVE = 5
+# The synthetic operations with a VitalDB case id, and the id as VitalDB writes it.
+LINKED = {400000001: "1", 400000002: "-2"}
 PROCEDURE_CODES = r"^ICD//10PCS//"
 
 
@@ -50,7 +53,7 @@ def test_operation_codes_sit_at_the_operating_room_entry_and_exit(plain_output: 
     events = _events(plain_output)
     preoperative = events.filter(pl.col("code").str.contains(PREOPERATIVE_CODES))
     procedure = events.filter(pl.col("code").str.contains(PROCEDURE_CODES))
-    # Six pre-operative codes and one procedure code for each operation, one row each.
+    # Five pre-operative codes and one procedure code for each operation, one row each.
     op_ids = sorted(OPERATIONS["op_id"])
     assert preoperative.group_by("operation_id").len().sort("operation_id").rows() == [
         (op_id, N_PREOPERATIVE) for op_id in op_ids
@@ -81,6 +84,7 @@ def _extract_operations(**nulls: pl.DataType) -> pl.DataFrame:
         *(pl.lit(None, pl.Int64).alias(column) for column in nulls),
         birth_age=pl.col("age").cast(pl.Float64),
         death_min=pl.col("allcause_death_time"),
+        death_source=pl.lit("registry"),
     )
     return operations.extract_events(raw.lazy()).collect()
 
@@ -155,3 +159,22 @@ def test_only_sex_and_race_are_static(plain_output: Path):
         .max()
         == 1
     )
+
+
+def test_case_ids_are_integers_at_the_operating_room_entry_of_linked_operations_only(
+    plain_output: Path,
+):
+    events = _events(plain_output)
+    case_ids = events.filter(pl.col("code") == "VITALDB_CASE_ID")
+    # No row for an operation without a VitalDB case id, and the id without the release's ".0".
+    assert dict(case_ids.select("operation_id", "text_value").iter_rows()) == LINKED
+    assert _times(case_ids) == [t for t in _at("orin_time") if t[0] in LINKED]
+
+
+def test_case_ids_and_operation_ids_fall_back_like_the_preoperative_codes():
+    events = _extract_operations(orin_time=pl.Int64, opstart_time=pl.Int64)
+    case_ids = events.filter(pl.col("code") == "VITALDB_CASE_ID")
+    assert _times(case_ids) == [t for t in _at("anstart_time") if t[0] in LINKED]
+    # Without an operation start, the id row is not dropped: it sits at the anesthesia start here.
+    op_ids = events.filter(pl.col("code") == "OPERATION_ID")
+    assert _times(op_ids) == _at("anstart_time")
